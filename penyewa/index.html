@@ -1286,16 +1286,14 @@ cancelOffline=function(id){aksi('batal_offline',{p_id:id},'Booking offline dibat
 ['toggleVip','setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','pilihPlan','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
 konfirmLogout=function(){sdb.auth.signOut().then(function(){location.reload()})};
 
-function form(err){
-  box.style.display='flex';
-  box.innerHTML='<h2>ArenaKu'+(MITRA?' Mitra':'')+'</h2>'+(MITRA?'':'<input id="sbN" placeholder="Nama (khusus daftar)">')+'<input id="sbE" type="email" placeholder="Email"><input id="sbP" type="password" placeholder="Password"><button id="sbM">Masuk</button>'+(MITRA?'':'<button id="sbD">Daftar</button>')+'<p id="sbX"></p>';
-  [].forEach.call(box.querySelectorAll('input,button'),function(e){e.style.cssText='padding:12px;font-size:15px;border:1px solid #999;border-radius:10px'});
-  $('sbX').textContent=err||'';
-  async function kirim(daftar){var e=$('sbE').value.trim(),p=$('sbP').value;try{
-    var r=daftar?await sdb.auth.signUp({email:e,password:p,options:{data:{nama:$('sbN').value.trim()||'Penyewa'}}}):await sdb.auth.signInWithPassword({email:e,password:p});
-    q(r);if(!r.data.session){$('sbX').textContent='Cek email untuk konfirmasi, lalu masuk.';return}mulai(r.data.session)}catch(x){$('sbX').textContent=x.message}}
-  $('sbM').onclick=function(){kirim(false)};if(!MITRA)$('sbD').onclick=function(){kirim(true)};
-}
+var lh=loginHtml;
+loginHtml=function(){return lh().replace('masukAkun(S.users[0].id)',"toast(\'Masuk dengan Google belum tersedia.\')")};
+var _rd=render;
+render=function(){_rd();if(MITRA&&S.out){var f=document.querySelector('.lg .fm');if(f)[].forEach.call(f.querySelectorAll('.or,.gbtn,.gbtn~p'),function(x){x.remove()});var t=document.querySelector('.lg .tag');if(t)t.textContent='Panel Pengelola & Admin'}};
+function form(err){S.out=true;S.role='penyewa';S.tab='home';S.view='list';S.sub=null;if(err)S.lg={ev:(S.lg||{}).ev,p:'⚠ '+err};render();box.style.display='none'}
+async function masuk(r,isi){try{q(r);if(!r.data.session){toast('Cek email untuk konfirmasi, lalu masuk.');return}S.lg={};S.reg=false;mulai(r.data.session)}catch(x){S.lg=isi;S.lg.p='⚠ '+(x.message==='Invalid login credentials'?'Email atau password salah':x.message);render()}}
+doLogin=async function(){var e=$('le').value.trim(),p=$('lp').value;if(!e||!p){S.lg={ev:e,e:e?'':'⚠ Email wajib diisi',p:p?'':'⚠ Password harus diisi'};render();return}masuk(await sdb.auth.signInWithPassword({email:e,password:p}),{ev:e})};
+doReg=async function(){var n=$('rn').value.trim(),e=$('re').value.trim(),p=$('rp').value;if(!n||!e||p.length<6){S.lg={nv:n,ev:e,n:n?'':'⚠ Nama wajib diisi',e:e?'':'⚠ Email wajib diisi',p:p.length<6?'⚠ Password minimal 6 karakter':''};render();return}masuk(await sdb.auth.signUp({email:e,password:p,options:{data:{nama:n}}}),{nv:n,ev:e})};
 async function mulai(s){uid=s.user.id;pesanBox('Memuat data…');try{await muat();S.out=false;S.role=MITRA?role:'penyewa';S.tab=MITRA?(role==='admin'?'ringkas':'masuk'):'home';S.view='list';render();box.style.display='none'}catch(e){form(e.message)}}
 sdb.auth.getSession().then(function(r){r.data.session?mulai(r.data.session):form()});
 })();
