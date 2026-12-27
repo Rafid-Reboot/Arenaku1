@@ -651,7 +651,7 @@ function adminRingkas(){
 function adminPelanggan(){
   return '<p class="sub" style="margin-bottom:10px">Data pelanggan hanya terlihat oleh admin dan pelanggan yang bersangkutan.</p>'+S.users.filter(function(u){return u.id!==S.meId}).map(function(u){
     var n=S.bookings.filter(function(b){return b.uid===u.id}).length;
-    return '<div class="card"><div class="row"><h3 style="font-size:15px">'+esc(u.nama)+'</h3>'+(u.vip?vipBadge(u):'<span class="badge selesai">Reguler</span>')+'</div><div class="sub">'+esc(u.email)+' · '+esc(u.telp)+'</div><div class="sub">Bergabung '+tgl(u.gabung)+' · '+u.jam+' jam sewa · '+n+' booking</div><div class="sub">Poin aktif '+saldo(u.id)+(u.vip?' · voucher minggu ini: '+(voucherAda(u)?'tersedia':'terpakai'):'')+'</div><button class="btn sm ghost" onclick="toggleVip('+u.id+')">'+(u.vip?'Cabut VIP':'Jadikan VIP')+'</button></div>';
+    return '<div class="card"><div class="row"><h3 style="font-size:15px">'+esc(u.nama)+'</h3>'+(u.vip?vipBadge(u):'<span class="badge selesai">Reguler</span>')+'</div><div class="sub">'+esc(u.email)+' · '+esc(u.telp)+'</div><div class="sub">Bergabung '+tgl(u.gabung)+' · '+u.jam+' jam sewa · '+n+' booking</div><div class="sub">Poin aktif '+saldo(u.id)+(u.vip?' · voucher minggu ini: '+(voucherAda(u)?'tersedia':'terpakai'):'')+'</div>'+(u.vip&&u.planExp?'<div class="sub">VIP aktif sampai '+tgl(u.planExp)+'</div>':'')+'</div>';
   }).join('');
 }
 function statusNote(b,admin){
