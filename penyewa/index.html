@@ -1247,6 +1247,7 @@ function selisih(t){return Math.round((Date.parse(t)-Date.parse(wib(0)))/864e5)}
 function num(u){return ids[u]||(ids[u]=Object.keys(ids).length+1)}
 
 async function muat(){
+  await sdb.rpc('cek_vip'); // cabut VIP yang masa aktifnya habis
   var me_=q(await sdb.from('users').select('*').eq('user_id',uid).single());role=me_.role;
   if(MITRA===(role==='penyewa')){await sdb.auth.signOut();throw new Error(MITRA?'Akun penyewa tidak bisa masuk di aplikasi Mitra.':'Gunakan aplikasi Mitra untuk akun ini.')}
   var r=await Promise.all([sdb.from('lapangan').select('*'),sdb.from('jam_buka').select('*').order('jam_mulai'),sdb.from('lapangan_unit').select('*'),
@@ -1287,7 +1288,10 @@ tolakRefund=function(id){ab(id,'tolak_refund','Refund ditolak.')};
 kirimRating=function(id){var b=bk(id);if(!b.rDraft){toast('Pilih bintang dulu');return}ab(id,'rating','Rating terkirim.',(b.kDraft||'').trim(),b.rDraft)};
 addOffline=function(id){var c=$('off-c-'+id);aksi('booking_offline',{p_lapangan:id,p_unit:c?+c.value:1,p_tanggal:wib(+$('off-d-'+id).value),p_jam:parseInt($('off-s-'+id).value,10),p_durasi:+$('off-u-'+id).value,p_nama:$('off-n-'+id).value},'Booking offline ditambahkan.')};
 cancelOffline=function(id){aksi('batal_offline',{p_id:id},'Booking offline dibatalkan.')};
-['toggleVip','setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','pilihPlan','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
+['toggleVip','setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
+pilihPlan=function(n){var p=PL.filter(function(x){return x[0]===n})[0],u=me(),d=durOf(S.planDur),tot=hargaPlan(p,d),lanj=u.plan===n&&u.planExp>Date.now(),akhir=addMonths(lanj?u.planExp:Date.now(),d.bln);
+  openModal((lanj?'Perpanjang ':'Berlangganan ')+n+'?','Total '+rp(tot)+' untuk '+d.lbl+'. Aktif sampai '+tgl(akhir)+'. Simulasi, tanpa pembayaran sungguhan.',lanj?'Perpanjang':'Langganan',function(){
+    aksi('beli_vip',{p_paket:n,p_bulan:d.bln},n+' aktif sampai '+tgl(akhir)+'.')})};
 konfirmLogout=function(){sdb.auth.signOut().then(function(){location.reload()})};
 
 var lh=loginHtml;

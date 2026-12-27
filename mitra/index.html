@@ -1247,6 +1247,7 @@ function selisih(t){return Math.round((Date.parse(t)-Date.parse(wib(0)))/864e5)}
 function num(u){return ids[u]||(ids[u]=Object.keys(ids).length+1)}
 
 async function muat(){
+  await sdb.rpc('cek_vip'); // cabut VIP yang masa aktifnya habis
   var me_=q(await sdb.from('users').select('*').eq('user_id',uid).single());role=me_.role;
   if(MITRA===(role==='penyewa')){await sdb.auth.signOut();throw new Error(MITRA?'Akun penyewa tidak bisa masuk di aplikasi Mitra.':'Gunakan aplikasi Mitra untuk akun ini.')}
   var r=await Promise.all([sdb.from('lapangan').select('*'),sdb.from('jam_buka').select('*').order('jam_mulai'),sdb.from('lapangan_unit').select('*'),
