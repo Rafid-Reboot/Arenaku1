@@ -1268,6 +1268,7 @@ async function muat(){
     return o});
   S.ratings=d[5].map(function(x){var b=bk(x.booking_id);if(b)b.rated=true;return {id:x.booking_id,bid:x.booking_id,lid:x.lapangan_id,uid:num(x.penyewa_id),nama:x.nama,bin:x.bintang,teks:x.komentar||'',at:ms(x.dibuat_at)}});
   S.poin=d[6].map(function(x){return {id:x.poin_id,uid:num(x.user_id),tipe:x.jumlah>0?'masuk':'keluar',pts:Math.abs(x.jumlah),sisa:x.sisa,at:ms(x.dibuat_at),exp:ms(x.kedaluwarsa_at),ket:x.keterangan}});
+  await muatTambahan();
   if(!MITRA){var t=[];await Promise.all(LAP.map(function(l){return Promise.all([0,1,2].map(async function(h){q(await sdb.rpc('jadwal_terisi',{p_lapangan:l.id,p_tanggal:wib(h)})).forEach(function(x){t.push({lid:l.id,day:h,unit:x.unit,start:x.jam_mulai,dur:x.durasi})})}))}));S.terisi=t}
 }
 busy=function(lid,day,h,u){function z(x){return S.terisi.concat(S.bookings.filter(aktifBk)).some(function(b){return b.lid===lid&&b.day===day&&(b.unit||1)===x&&h>=b.start&&h<b.start+b.dur})}
@@ -1288,9 +1289,6 @@ tolakRefund=function(id){ab(id,'tolak_refund','Refund ditolak.')};
 kirimRating=function(id){var b=bk(id);if(!b.rDraft){toast('Pilih bintang dulu');return}ab(id,'rating','Rating terkirim.',(b.kDraft||'').trim(),b.rDraft)};
 addOffline=function(id){var c=$('off-c-'+id);aksi('booking_offline',{p_lapangan:id,p_unit:c?+c.value:1,p_tanggal:wib(+$('off-d-'+id).value),p_jam:parseInt($('off-s-'+id).value,10),p_durasi:+$('off-u-'+id).value,p_nama:$('off-n-'+id).value},'Booking offline ditambahkan.')};
 cancelOffline=function(id){aksi('batal_offline',{p_id:id},'Booking offline dibatalkan.')};
-['setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','pilihPlan','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
-toggleVip=function(id){var u=getUser(id),uu=Object.keys(ids).filter(function(k){return ids[k]===id})[0];
-  aksi('admin_set_vip',{p_user:uu,p_vip:!u.vip},u.nama+(u.vip?' tidak lagi VIP.':' kini VIP.'))};
 konfirmLogout=function(){sdb.auth.signOut().then(function(){location.reload()})};
 var konfirmKeluar=konfirmLogout;
 
@@ -1303,9 +1301,67 @@ async function masuk(r,isi){try{q(r);if(!r.data.session){toast('Cek email untuk 
 doLogin=async function(){var e=$('le').value.trim(),p=$('lp').value;if(!e||!p){S.lg={ev:e,e:e?'':'⚠ Email wajib diisi',p:p?'':'⚠ Password harus diisi'};render();return}masuk(await sdb.auth.signInWithPassword({email:e,password:p}),{ev:e})};
 doReg=async function(){var n=$('rn').value.trim(),e=$('re').value.trim(),p=$('rp').value;if(!n||!e||p.length<6){S.lg={nv:n,ev:e,n:n?'':'⚠ Nama wajib diisi',e:e?'':'⚠ Email wajib diisi',p:p.length<6?'⚠ Password minimal 6 karakter':''};render();return}masuk(await sdb.auth.signUp({email:e,password:p,options:{data:{nama:n}}}),{nv:n,ev:e})};
 async function mulai(s){uid=s.user.id;pesanBox('Memuat data…');var t=setTimeout(function(){pesanBox('Data belum berhasil dimuat. Periksa internet, lalu coba lagi.',true)},20000);try{await muat();clearTimeout(t);S.out=false;S.role=MITRA?role:'penyewa';S.tab=MITRA?(role==='admin'?'ringkas':'masuk'):'home';S.view='list';render();box.style.display='none'}catch(e){clearTimeout(t);console.error(e);form(e.message)}}
+/* ===== sambungan database tambahan ===== */
+function uuidOf(n){return Object.keys(ids).filter(function(k){return ids[k]===n})[0]}
+async function muatTambahan(){
+  var r=await Promise.all([sdb.from('lapangan_foto').select('*'),sdb.from('pengaduan').select('*').order('dibuat_at',{ascending:false}),sdb.from('penukaran_hadiah').select('*,hadiah(nama)').order('dibuat_at',{ascending:false})]);
+  (r[0].data||[]).forEach(function(x){var l=lapOf(x.lapangan_id);if(l){l.foto=x.data||'';l.fotoAt=ms(x.diubah_at)}});
+  S.aduan=r[1].data||[];
+  S.users.forEach(function(u){u.rw=(r[2].data||[]).filter(function(p){return num(p.user_id)===u.id}).map(function(p){return p.hadiah?p.hadiah.nama:'Hadiah'})});
+}
+setNm=function(id,u,v){aksi('atur_nama_unit',{p_lapangan:id,p_unit:u,p_nama:v},'Nama lapangan disimpan.')};
+setJml=function(id,n){return aksi('atur_jumlah_unit',{p_lapangan:id,p_jumlah:+n},'Jumlah lapangan diperbarui.')};
+tambahLap=function(id){setJml(id,jmlOf(id)+1)};
+setSesi=function(lid,i,key,val){var l=lapOf(lid),x=Object.assign({},l.sesi[i]);x[key]=key==='on'?!!val:+val;
+  var lama=l.sesi[i];l.sesi[i]=x;var err=cekSesi(l);l.sesi[i]=lama;if(err){toast(err);render();return}
+  aksi('atur_sesi',{p_lapangan:lid,p_nama:x.n,p_mulai:x.a,p_selesai:x.b,p_aktif:x.on!==false},'Jam buka diperbarui.')};
+hapusFoto=function(id){aksi('atur_foto',{p_lapangan:id,p_data:''},'Foto dihapus.')};
+uploadFoto=function(){var f=$('fotoIn').files&&$('fotoIn').files[0],id=S.fotoId;if(!f||!id)return;
+  var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    aksi('atur_foto',{p_lapangan:id,p_data:c.toDataURL('image/jpeg',0.8)},'Foto disimpan.')};im.src=r.result};r.readAsDataURL(f)};
+simpanProfil=function(){var n=$('pfNama').value.trim(),e=$('pfEmail').value.trim(),t=$('pfTelp').value.trim(),er=$('pfErr');
+  if(n.length<2){er.textContent='Nama minimal 2 huruf.';return}
+  if(e!==me().email){er.textContent='Email akun belum bisa diubah.';return}
+  if(t.replace(/\D/g,'').length<8){er.textContent='Nomor telepon minimal 8 angka.';return}
+  S.sub=null;aksi('simpan_profil',{p_nama:n,p_telepon:t},'Profil diperbarui.')};
+simpanSandi=async function(){var o=$('so').value,n=$('sn').value,k=$('sk').value;
+  if(!cr(n).every(function(c){return c[0]})){toast('Kata sandi baru belum memenuhi kriteria.');return}
+  if(n!==k){toast('Konfirmasi kata sandi tidak sama.');return}
+  try{if((await sdb.auth.signInWithPassword({email:me().email,password:o})).error){toast('Kata sandi lama salah.');return}
+    q(await sdb.auth.updateUser({password:n}));S.sub=null;render();toast('Kata sandi berhasil diubah.')}catch(e){gagal(e)}};
+tukar=function(i){var r=RW[i];if(saldo(me().id)<r[2]){toast('Poin belum cukup. Butuh '+r[2]+' Pts.');return}
+  openModal('Tukar '+r[2]+' poin?',r[1]+'. Hadiah masuk ke daftar Hadiah Saya.','Tukar',function(){aksi('tukar_poin',{p_nama:r[1]},'Penukaran berhasil: '+r[1])})};
+pilihPlan=function(n){var p=PL.filter(function(x){return x[0]===n})[0],u=me(),d=durOf(S.planDur),lanj=u.plan===n&&u.planExp>Date.now(),akhir=addMonths(lanj?u.planExp:Date.now(),d.bln);
+  openModal((lanj?'Perpanjang ':'Berlangganan ')+n+'?','Total '+rp(hargaPlan(p,d))+' untuk '+d.lbl+'. Aktif sampai '+tgl(akhir)+'. Simulasi, tanpa pembayaran sungguhan.',lanj?'Perpanjang':'Langganan',function(){
+    aksi('beli_vip',{p_paket:n,p_bulan:d.bln},n+' aktif sampai '+tgl(akhir)+'.')})};
+tolakByr=function(id){openModal('Batalkan tagihan?','Booking ini akan dibatalkan.','Batalkan tagihan',function(){aksi('admin_batal_tagihan',{p_booking:id},'Tagihan dibatalkan.')})};
+
+/* pengaduan */
+var ALASAN=['Pengelola tidak merespons','Dana belum kembali','Refund ditolak tidak sesuai aturan','Lapangan tidak sesuai','Masalah lainnya'];
+function aduanDari(bid){return (S.aduan||[]).filter(function(a){return a.booking_id===bid})[0]}
+var _sn=statusNote;
+statusNote=function(b,admin){var h=_sn(b,admin),a=aduanDari(b.id);
+  if(a)h+='<div class="sub" style="margin-top:8px"><b>Pengaduan: '+(a.status==='baru'?'menunggu admin':'selesai')+'</b><br>'+esc(a.alasan)+(a.putusan?' · '+esc(a.putusan):'')+'</div>';
+  else if(!MITRA&&!admin&&b.bayar&&b.bayar.lunasAt&&!b.offline)h+='<button class="btn sm ghost" style="margin-top:8px" onclick="bukaAduan('+b.id+')">Laporkan masalah</button>';
+  return h};
+window.bukaAduan=function(id){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML='<div class="card" style="width:100%;max-width:360px"><h3>Laporkan masalah</h3><select style="width:100%;margin:10px 0;padding:10px">'+ALASAN.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select><textarea maxlength="400" rows="4" style="width:100%;padding:10px" placeholder="Tulis kronologi singkat"></textarea><button class="btn sm">Kirim</button> <button class="btn sm ghost">Batal</button></div>';
+  var b=d.querySelectorAll('button');b[0].onclick=async function(){var t=d.querySelector('textarea').value.trim();if(!t){toast('Kronologi wajib diisi');return}
+    if(await aksi('kirim_pengaduan',{p_booking:id,p_alasan:d.querySelector('select').value,p_kronologi:t},'Pengaduan terkirim.'))d.remove()};
+  b[1].onclick=function(){d.remove()};document.body.appendChild(d)};
+window.putusAduan=function(id,menang){aksi('putus_pengaduan',{p_id:id,p_putusan:menang?'Dimenangkan penyewa':'Pengaduan ditolak'},'Keputusan disimpan.')};
+function aduanAdmin(){if(!(S.aduan||[]).length)return '<p class="empty">Belum ada pengaduan.</p>';
+  return S.aduan.map(function(a){var b=bk(a.booking_id);return '<div class="card"><h3 style="font-size:15px">'+esc(a.alasan)+'</h3><div class="sub">'+(b?esc(b.nama)+' · '+esc(lapOf(b.lid).nama)+' · '+rp(b.bayar.total):'Booking #'+a.booking_id)+'</div><p class="sub">'+esc(a.kronologi)+'</p>'
+    +(a.status==='baru'?'<button class="btn sm" onclick="putusAduan('+a.pengaduan_id+',true)">Terima pengaduan</button> <button class="btn sm ghost" onclick="putusAduan('+a.pengaduan_id+',false)">Tolak</button>':'<div class="sub"><b>Putusan: '+esc(a.putusan)+'</b></div>')+'</div>'}).join('')}
+var _rx=render;
+render=function(){_rx();if(S.out)return;
+  if(MITRA&&S.role==='admin'){var nv=$('nav'),t=document.createElement('button');t.textContent='Aduan';t.className=S.tab==='aduan'?'on':'';t.onclick=function(){setTab('aduan')};nv.appendChild(t);if(S.tab==='aduan')$('main').innerHTML=aduanAdmin()}
+  if(!MITRA&&S.sub==='ganti'){S.sub=null;_rx();openModal('Ganti akun?','Kamu akan keluar, lalu masuk dengan akun lain.','Keluar',function(){konfirmLogout()})}};
+if(MITRA)document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.out)muat().then(render,gagal)});
+
 sdb.auth.getSession().then(function(r){r.data.session?mulai(r.data.session):form()});
 })();
 </script>
-<script>document.addEventListener('visibilitychange',function(){if(!document.hidden)location.reload()})</script>
 </body>
 </html>
