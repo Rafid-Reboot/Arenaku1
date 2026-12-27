@@ -649,7 +649,7 @@ function adminRingkas(){
    +'<div class="card"><div class="prow"><span>Poin beredar (aktif)</span><b>'+pb+'</b></div><div class="prow"><span>Voucher VIP terpakai minggu ini</span><b>'+vv+' / '+vn+'</b></div><div class="prow"><span>Menunggu pembayaran masuk</span><b>'+nBelum()+'</b></div><div class="prow"><span>Lapangan terdaftar</span><b>'+LAP.length+'</b></div></div>';
 }
 function adminPelanggan(){
-  return '<p class="sub" style="margin-bottom:10px">Data pelanggan hanya terlihat oleh admin dan pelanggan yang bersangkutan.</p>'+S.users.map(function(u){
+  return '<p class="sub" style="margin-bottom:10px">Data pelanggan hanya terlihat oleh admin dan pelanggan yang bersangkutan.</p>'+S.users.filter(function(u){return u.id!==S.meId}).map(function(u){
     var n=S.bookings.filter(function(b){return b.uid===u.id}).length;
     return '<div class="card"><div class="row"><h3 style="font-size:15px">'+esc(u.nama)+'</h3>'+(u.vip?vipBadge(u):'<span class="badge selesai">Reguler</span>')+'</div><div class="sub">'+esc(u.email)+' · '+esc(u.telp)+'</div><div class="sub">Bergabung '+tgl(u.gabung)+' · '+u.jam+' jam sewa · '+n+' booking</div><div class="sub">Poin aktif '+saldo(u.id)+(u.vip?' · voucher minggu ini: '+(voucherAda(u)?'tersedia':'terpakai'):'')+'</div><button class="btn sm ghost" onclick="toggleVip('+u.id+')">'+(u.vip?'Cabut VIP':'Jadikan VIP')+'</button></div>';
   }).join('');
@@ -1287,13 +1287,16 @@ tolakRefund=function(id){ab(id,'tolak_refund','Refund ditolak.')};
 kirimRating=function(id){var b=bk(id);if(!b.rDraft){toast('Pilih bintang dulu');return}ab(id,'rating','Rating terkirim.',(b.kDraft||'').trim(),b.rDraft)};
 addOffline=function(id){var c=$('off-c-'+id);aksi('booking_offline',{p_lapangan:id,p_unit:c?+c.value:1,p_tanggal:wib(+$('off-d-'+id).value),p_jam:parseInt($('off-s-'+id).value,10),p_durasi:+$('off-u-'+id).value,p_nama:$('off-n-'+id).value},'Booking offline ditambahkan.')};
 cancelOffline=function(id){aksi('batal_offline',{p_id:id},'Booking offline dibatalkan.')};
-['toggleVip','setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','pilihPlan','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
+['setNm','setSesi','setJml','tambahLap','uploadFoto','hapusFoto','askFoto','simpanProfil','tukar','pilihPlan','simpanSandi'].forEach(function(n){if(typeof window[n]==='function')window[n]=function(){toast('Fitur ini belum tersambung ke database.')}});
+toggleVip=function(id){var u=getUser(id),uu=Object.keys(ids).filter(function(k){return ids[k]===id})[0];
+  aksi('admin_set_vip',{p_user:uu,p_vip:!u.vip},u.nama+(u.vip?' tidak lagi VIP.':' kini VIP.'))};
 konfirmLogout=function(){sdb.auth.signOut().then(function(){location.reload()})};
+var konfirmKeluar=konfirmLogout;
 
 var lh=loginHtml;
 loginHtml=function(){return lh().replace('masukAkun(S.users[0].id)',"toast(\'Masuk dengan Google belum tersedia.\')")};
 var _rd=render;
-render=function(){_rd();if(MITRA&&S.out){var f=document.querySelector('.lg .fm');if(f)[].forEach.call(f.querySelectorAll('.or,.gbtn,.gbtn~p'),function(x){x.remove()});var t=document.querySelector('.lg .tag');if(t)t.textContent='Panel Pengelola & Admin'}};
+render=function(){_rd();var k=$('keluar');if(MITRA){if(!k){k=document.createElement('button');k.id='keluar';k.textContent='Ganti akun';k.style.cssText='margin-left:auto;background:none;border:1px solid #19d98b;color:#19d98b;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer';k.onclick=function(){openModal('Ganti akun?','Kamu akan keluar, lalu bisa masuk dengan akun Pengelola atau Admin.','Keluar',function(){konfirmKeluar()})};document.querySelector('header').appendChild(k)}k.hidden=!!S.out}if(MITRA&&S.out){var f=document.querySelector('.lg .fm');if(f)[].forEach.call(f.querySelectorAll('.or,.gbtn,.gbtn~p'),function(x){x.remove()});var t=document.querySelector('.lg .tag');if(t)t.textContent='Panel Pengelola & Admin'}};
 function form(err){S.out=true;S.role='penyewa';S.tab='home';S.view='list';S.sub=null;if(err)S.lg={ev:(S.lg||{}).ev,p:'⚠ '+err};render();box.style.display='none'}
 async function masuk(r,isi){try{q(r);if(!r.data.session){toast('Cek email untuk konfirmasi, lalu masuk.');return}S.lg={};S.reg=false;mulai(r.data.session)}catch(x){S.lg=isi;S.lg.p='⚠ '+(x.message==='Invalid login credentials'?'Email atau password salah':x.message);render()}}
 doLogin=async function(){var e=$('le').value.trim(),p=$('lp').value;if(!e||!p){S.lg={ev:e,e:e?'':'⚠ Email wajib diisi',p:p?'':'⚠ Password harus diisi'};render();return}masuk(await sdb.auth.signInWithPassword({email:e,password:p}),{ev:e})};
