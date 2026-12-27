@@ -1228,9 +1228,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <script>window.ARENAKU_APP='mitra';</script>
 <script>(function(){
 var C=window.ARENAKU_CONFIG||{},MITRA=window.ARENAKU_APP==='mitra';
-var box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:999;background:#fff;color:#111;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:24px;font:15px sans-serif';
+var box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:999;background:radial-gradient(80% 50% at 50% 35%,rgba(25,217,139,.18),transparent 70%),#050f1f;color:#cfe0f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font:15px sans-serif';
 document.body.appendChild(box);
-function pesanBox(t){box.style.display='flex';box.textContent=t}
+var st=document.createElement('style');st.textContent='@keyframes putar{to{transform:rotate(360deg)}}';document.head.appendChild(st);
+function pesanBox(t,gagalMuat){box.style.display='flex';
+  box.innerHTML='<img src="icon-192.png?v=2" alt="" width="96" height="96" style="border-radius:22px">'+'<div class="wm">Arenaku</div>'+(gagalMuat?'':'<div style="width:34px;height:34px;border:4px solid rgba(25,217,139,.2);border-top-color:#19d98b;border-radius:50%;animation:putar .8s linear infinite"></div>')+'<div role="status"></div>';
+  box.lastChild.textContent=t;
+  if(gagalMuat){var b=document.createElement('button');b.textContent='Coba lagi';b.style.cssText='border:0;border-radius:12px;padding:12px 28px;background:#19d98b;color:#04130c;font-weight:700;cursor:pointer';b.onclick=function(){location.reload()};box.appendChild(b)}}
 if(!window.supabase||!C.url||C.url.indexOf('GANTI')>-1){pesanBox('Isi Project URL dan publishable key di arenaku-config.js, dan pastikan ada internet.');return}
 var sdb=window.supabase.createClient(C.url,C.key),uid=null,role=null,ids={};
 S.terisi=[];S.bookings=[];S.ratings=[];S.poin=[];
@@ -1294,7 +1298,7 @@ function form(err){S.out=true;S.role='penyewa';S.tab='home';S.view='list';S.sub=
 async function masuk(r,isi){try{q(r);if(!r.data.session){toast('Cek email untuk konfirmasi, lalu masuk.');return}S.lg={};S.reg=false;mulai(r.data.session)}catch(x){S.lg=isi;S.lg.p='⚠ '+(x.message==='Invalid login credentials'?'Email atau password salah':x.message);render()}}
 doLogin=async function(){var e=$('le').value.trim(),p=$('lp').value;if(!e||!p){S.lg={ev:e,e:e?'':'⚠ Email wajib diisi',p:p?'':'⚠ Password harus diisi'};render();return}masuk(await sdb.auth.signInWithPassword({email:e,password:p}),{ev:e})};
 doReg=async function(){var n=$('rn').value.trim(),e=$('re').value.trim(),p=$('rp').value;if(!n||!e||p.length<6){S.lg={nv:n,ev:e,n:n?'':'⚠ Nama wajib diisi',e:e?'':'⚠ Email wajib diisi',p:p.length<6?'⚠ Password minimal 6 karakter':''};render();return}masuk(await sdb.auth.signUp({email:e,password:p,options:{data:{nama:n}}}),{nv:n,ev:e})};
-async function mulai(s){uid=s.user.id;pesanBox('Memuat data…');try{await muat();S.out=false;S.role=MITRA?role:'penyewa';S.tab=MITRA?(role==='admin'?'ringkas':'masuk'):'home';S.view='list';render();box.style.display='none'}catch(e){form(e.message)}}
+async function mulai(s){uid=s.user.id;pesanBox('Memuat data…');var t=setTimeout(function(){pesanBox('Data belum berhasil dimuat. Periksa internet, lalu coba lagi.',true)},20000);try{await muat();clearTimeout(t);S.out=false;S.role=MITRA?role:'penyewa';S.tab=MITRA?(role==='admin'?'ringkas':'masuk'):'home';S.view='list';render();box.style.display='none'}catch(e){clearTimeout(t);console.error(e);form(e.message)}}
 sdb.auth.getSession().then(function(r){r.data.session?mulai(r.data.session):form()});
 })();
 </script>
